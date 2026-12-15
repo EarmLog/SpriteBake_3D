@@ -2,7 +2,7 @@
 set -e
 
 RUTA_PROYECTO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PUERTO="${PUERTO:-3000}"
+PUERTO="${1:-${PUERTO:-3002}}"
 URL_LOCAL="http://localhost:${PUERTO}"
 
 cd "$RUTA_PROYECTO"
@@ -11,6 +11,7 @@ echo "=============================================="
 echo " SpriteBake 3D - Inicio local"
 echo "=============================================="
 echo "Proyecto: $RUTA_PROYECTO"
+echo "Puerto: $PUERTO (puedes cambiarlo con: ./iniciar.sh 3010)"
 echo ""
 
 if [ ! -d "node_modules" ]; then
