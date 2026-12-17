@@ -11,7 +11,7 @@ export function NavbarStudio({ nombreArchivo }) {
         </div>
         <div>
           <h1 className="text-sm font-semibold tracking-wide text-slate-100">
-            SpriteBake 3D <span className="ml-2 text-xs font-normal text-slate-400">v0.0.1</span>
+            SpriteBake 3D <span className="ml-2 text-xs font-normal text-cyan-400">v0.0.2</span>
           </h1>
           <p className="text-[11px] text-slate-400">Convierte modelos 3D animados en spritesheets 2D</p>
         </div>

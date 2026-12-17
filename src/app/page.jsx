@@ -17,6 +17,13 @@ export default function PaginaInicio() {
   const contenedorVisorRef = useRef(null);
   const [motorListo, setMotorListo] = useState(false);
   const [modalAbierto, setModalAbierto] = useState(false);
+  const [pestanaActiva, setPestanaActiva] = useState("animacion"); // "animacion" | "camara" | "exportacion"
+
+  const solicitarRender = useCallback(() => {
+    if (motorRef.current) {
+      motorRef.current.renderizar();
+    }
+  }, []);
 
   const {
     modelo,
@@ -39,7 +46,7 @@ export default function PaginaInicio() {
     irATiempo,
     obtenerDuracion,
     obtenerNombreClipActual,
-  } = useAnimacion({ modelo, clips });
+  } = useAnimacion({ modelo, clips, onRequestRender: solicitarRender });
 
   const {
     presetActivo,
@@ -63,11 +70,13 @@ export default function PaginaInicio() {
     generarSpritesheet,
     descargarPng,
     descargarMetadatos,
+    descargarZip,
   } = useSpritesheet();
 
   const manejarMotorListo = useCallback((motor) => {
     motorRef.current = motor;
     setMotorListo(true);
+    motor.renderizar();
   }, []);
 
   const manejarCargarArchivo = useCallback(
@@ -77,11 +86,12 @@ export default function PaginaInicio() {
         motorRef.current.establecerModelo(resultado.modelo);
         requestAnimationFrame(() => {
           encuadrarModelo();
+          solicitarRender();
         });
       }
       return resultado;
     },
-    [cargarArchivo, encuadrarModelo]
+    [cargarArchivo, encuadrarModelo, solicitarRender]
   );
 
   const manejarGenerar = useCallback(async () => {
@@ -102,11 +112,12 @@ export default function PaginaInicio() {
   }, [generarSpritesheet, irATiempo, obtenerDuracion, obtenerNombreClipActual, direccionActiva]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <NavbarStudio nombreArchivo={nombreArchivo} />
 
-      <main className="mx-auto flex w-full max-w-[1800px] flex-col gap-4 p-4 lg:flex-row">
-        <section className="flex min-w-0 flex-1 flex-col">
+      <main className="mx-auto flex w-full max-w-[1700px] flex-1 flex-col gap-4 p-4 lg:flex-row">
+        {/* Sección central: Visor 3D compacto */}
+        <section className="flex flex-1 flex-col min-w-0">
           <Visor3D
             modelo={modelo}
             nombreArchivo={nombreArchivo}
@@ -116,32 +127,92 @@ export default function PaginaInicio() {
             onMotorListo={manejarMotorListo}
             contenedorRefExterno={contenedorVisorRef}
           />
+        </section>
 
-          <div className="mt-4 grid gap-4 md:grid-cols-2 xl:hidden">
-            <PanelAnimacion
-              clips={clips}
-              clipActual={clipActual}
-              reproduciendo={reproduciendo}
-              tiempoActual={tiempoActual}
-              duracion={duracion}
-              velocidad={velocidad}
-              onSeleccionarClip={seleccionarClip}
-              onAlternarReproduccion={alternarReproduccion}
-              onIrATiempo={irATiempo}
-              onCambiarVelocidad={setVelocidad}
-            />
-            <PanelCamara
-              presetActivo={presetActivo}
-              zoom={zoom}
-              modoDirecciones={modoDirecciones}
-              direccionActiva={direccionActiva}
-              onAplicarPreset={aplicarPreset}
-              onCambiarZoom={actualizarZoom}
-              onEncuadrar={encuadrarModelo}
-              onCambiarModoDirecciones={setModoDirecciones}
-              onSeleccionarDireccion={seleccionarDireccion}
-            />
-            <div className="md:col-span-2">
+        {/* Panel lateral estilo Blender (Inspector) */}
+        <aside className="w-full shrink-0 lg:w-[400px] flex flex-col gap-4">
+          <div className="flex rounded-xl border border-slate-800 bg-slate-900/80 p-1">
+            <button
+              type="button"
+              onClick={() => setPestanaActiva("animacion")}
+              className={`flex-1 rounded-lg py-2 text-xs font-medium transition-colors ${
+                pestanaActiva === "animacion"
+                  ? "bg-cyan-500/20 text-cyan-200 border border-cyan-500/40"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Animación
+            </button>
+            <button
+              type="button"
+              onClick={() => setPestanaActiva("camara")}
+              className={`flex-1 rounded-lg py-2 text-xs font-medium transition-colors ${
+                pestanaActiva === "camara"
+                  ? "bg-cyan-500/20 text-cyan-200 border border-cyan-500/40"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Cámara
+            </button>
+            <button
+              type="button"
+              onClick={() => setPestanaActiva("exportacion")}
+              className={`flex-1 rounded-lg py-2 text-xs font-medium transition-colors ${
+                pestanaActiva === "exportacion"
+                  ? "bg-cyan-500/20 text-cyan-200 border border-cyan-500/40"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Exportar
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-4">
+            <div style={{ display: pestanaActiva === "animacion" ? "block" : "none" }}>
+              <PanelAnimacion
+                clips={clips}
+                clipActual={clipActual}
+                reproduciendo={reproduciendo}
+                tiempoActual={tiempoActual}
+                duracion={duracion}
+                velocidad={velocidad}
+                onSeleccionarClip={seleccionarClip}
+                onAlternarReproduccion={alternarReproduccion}
+                onIrATiempo={(t) => {
+                  irATiempo(t);
+                  solicitarRender();
+                }}
+                onCambiarVelocidad={setVelocidad}
+              />
+            </div>
+
+            <div style={{ display: pestanaActiva === "camara" ? "block" : "none" }}>
+              <PanelCamara
+                presetActivo={presetActivo}
+                zoom={zoom}
+                modoDirecciones={modoDirecciones}
+                direccionActiva={direccionActiva}
+                onAplicarPreset={(p) => {
+                  aplicarPreset(p);
+                  solicitarRender();
+                }}
+                onCambiarZoom={(z) => {
+                  actualizarZoom(z);
+                  solicitarRender();
+                }}
+                onEncuadrar={() => {
+                  encuadrarModelo();
+                  solicitarRender();
+                }}
+                onCambiarModoDirecciones={setModoDirecciones}
+                onSeleccionarDireccion={(d) => {
+                  seleccionarDireccion(d);
+                  solicitarRender();
+                }}
+              />
+            </div>
+
+            <div style={{ display: pestanaActiva === "exportacion" ? "block" : "none" }}>
               <PanelExportacion
                 configuracion={configuracion}
                 exportando={exportando}
@@ -153,41 +224,6 @@ export default function PaginaInicio() {
               />
             </div>
           </div>
-        </section>
-
-        <aside className="hidden w-full max-w-[380px] shrink-0 flex-col gap-4 xl:flex">
-          <PanelAnimacion
-            clips={clips}
-            clipActual={clipActual}
-            reproduciendo={reproduciendo}
-            tiempoActual={tiempoActual}
-            duracion={duracion}
-            velocidad={velocidad}
-            onSeleccionarClip={seleccionarClip}
-            onAlternarReproduccion={alternarReproduccion}
-            onIrATiempo={irATiempo}
-            onCambiarVelocidad={setVelocidad}
-          />
-          <PanelCamara
-            presetActivo={presetActivo}
-            zoom={zoom}
-            modoDirecciones={modoDirecciones}
-            direccionActiva={direccionActiva}
-            onAplicarPreset={aplicarPreset}
-            onCambiarZoom={actualizarZoom}
-            onEncuadrar={encuadrarModelo}
-            onCambiarModoDirecciones={setModoDirecciones}
-            onSeleccionarDireccion={seleccionarDireccion}
-          />
-          <PanelExportacion
-            configuracion={configuracion}
-            exportando={exportando}
-            progreso={progreso}
-            error={errorExportacion}
-            onCambiarConfiguracion={actualizarConfiguracion}
-            onGenerar={manejarGenerar}
-            puedeExportar={Boolean(modelo && clipActual)}
-          />
         </aside>
       </main>
 
@@ -197,6 +233,7 @@ export default function PaginaInicio() {
         resultado={resultado}
         onDescargarPng={descargarPng}
         onDescargarJson={descargarMetadatos}
+        onDescargarZip={descargarZip}
       />
     </div>
   );

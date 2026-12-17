@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export function crearMotor3D({ contenedor, tamanoRender = 512 }) {
+export function crearMotor3D({ contenedor, tamanoRender = 512, calidad = "medio" }) {
   const escena = new THREE.Scene();
   escena.background = null;
 
@@ -8,12 +8,18 @@ export function crearMotor3D({ contenedor, tamanoRender = 512 }) {
   camara.position.set(2, 2, 2);
   camara.lookAt(0, 0.9, 0);
 
+  const usarAntialias = calidad === "alto";
+  const pixelRatioMax = calidad === "alto" ? 2 : calidad === "medio" ? 1.5 : 1;
+
   const renderizador = new THREE.WebGLRenderer({
-    antialias: true,
+    antialias: usarAntialias,
     alpha: true,
-    preserveDrawingBuffer: true,
+    preserveDrawingBuffer: false,
+    powerPreference: "low-power",
+    stencil: false,
+    depth: true,
   });
-  renderizador.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderizador.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioMax));
   renderizador.setSize(contenedor.clientWidth, contenedor.clientHeight, false);
   renderizador.setClearColor(0x000000, 0);
   renderizador.outputColorSpace = THREE.SRGBColorSpace;
@@ -35,15 +41,24 @@ export function crearMotor3D({ contenedor, tamanoRender = 512 }) {
   const grupoModelo = new THREE.Group();
   escena.add(grupoModelo);
 
-  const renderizadorCaptura = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: true,
-    preserveDrawingBuffer: true,
-  });
-  renderizadorCaptura.setPixelRatio(1);
-  renderizadorCaptura.setSize(tamanoRender, tamanoRender, false);
-  renderizadorCaptura.setClearColor(0x000000, 0);
-  renderizadorCaptura.outputColorSpace = THREE.SRGBColorSpace;
+  let renderizadorCaptura = null;
+
+  function obtenerRenderizadorCaptura() {
+    if (!renderizadorCaptura) {
+      renderizadorCaptura = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        preserveDrawingBuffer: true,
+        powerPreference: "default",
+        stencil: false,
+        depth: true,
+      });
+      renderizadorCaptura.setPixelRatio(1);
+      renderizadorCaptura.setClearColor(0x000000, 0);
+      renderizadorCaptura.outputColorSpace = THREE.SRGBColorSpace;
+    }
+    return renderizadorCaptura;
+  }
 
   function ajustarTamano() {
     const ancho = contenedor.clientWidth || 1;
@@ -51,10 +66,31 @@ export function crearMotor3D({ contenedor, tamanoRender = 512 }) {
     renderizador.setSize(ancho, alto, false);
   }
 
+  function limpiarRecursosObjeto(objeto) {
+    objeto.traverse((hijo) => {
+      if (hijo.geometry) {
+        hijo.geometry.dispose();
+      }
+      if (hijo.material) {
+        const materiales = Array.isArray(hijo.material) ? hijo.material : [hijo.material];
+        materiales.forEach((mat) => {
+          Object.keys(mat).forEach((propiedad) => {
+            const valor = mat[propiedad];
+            if (valor && typeof valor === "object" && typeof valor.dispose === "function") {
+              valor.dispose();
+            }
+          });
+          mat.dispose();
+        });
+      }
+    });
+  }
+
   function limpiarGrupoModelo() {
     for (let i = grupoModelo.children.length - 1; i >= 0; i -= 1) {
       const hijo = grupoModelo.children[i];
       grupoModelo.remove(hijo);
+      limpiarRecursosObjeto(hijo);
     }
   }
 
@@ -73,16 +109,25 @@ export function crearMotor3D({ contenedor, tamanoRender = 512 }) {
     renderizador.render(escena, camara);
   }
 
-  function renderizarParaCaptura({ ancho, alto, fondoTransparente }) {
-    renderizadorCaptura.setSize(ancho, alto, false);
-    renderizadorCaptura.setClearColor(0x000000, fondoTransparente ? 0 : 1);
-    renderizadorCaptura.render(escena, camara);
-    return renderizadorCaptura.domElement;
+  function renderizarParaCaptura({ ancho, alto, fondoTransparente, colorFondo = "#000000" }) {
+    const capturador = obtenerRenderizadorCaptura();
+    capturador.setSize(ancho, alto, false);
+    if (fondoTransparente) {
+      capturador.setClearColor(0x000000, 0);
+    } else {
+      capturador.setClearColor(colorFondo, 1);
+    }
+    capturador.render(escena, camara);
+    return capturador.domElement;
   }
 
   function disponer() {
+    limpiarGrupoModelo();
     renderizador.dispose();
-    renderizadorCaptura.dispose();
+    if (renderizadorCaptura) {
+      renderizadorCaptura.dispose();
+      renderizadorCaptura = null;
+    }
     if (renderizador.domElement.parentNode === contenedor) {
       contenedor.removeChild(renderizador.domElement);
     }
@@ -92,7 +137,6 @@ export function crearMotor3D({ contenedor, tamanoRender = 512 }) {
     escena,
     camara,
     renderizador,
-    renderizadorCaptura,
     grupoModelo,
     ajustarTamano,
     establecerModelo,

@@ -18,7 +18,7 @@ export function PanelExportacion({
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-100">Exportación</h2>
+        <h2 className="text-sm font-semibold text-slate-100">Exportación de Spritesheet</h2>
         <Settings2 size={16} className="text-cyan-400" />
       </div>
 
@@ -33,7 +33,7 @@ export function PanelExportacion({
                   key={tamano}
                   type="button"
                   onClick={() => onCambiarConfiguracion({ anchoFrame: tamano, altoFrame: tamano })}
-                  className={`rounded-lg border px-2 py-2 text-xs font-medium ${
+                  className={`rounded-lg border px-2 py-2 text-xs font-medium transition-colors ${
                     activo
                       ? "border-cyan-500 bg-cyan-500/15 text-cyan-200"
                       : "border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800"
@@ -47,7 +47,7 @@ export function PanelExportacion({
         </div>
 
         <Slider
-          etiqueta="FPS de captura"
+          etiqueta="FPS de muestreo"
           valor={configuracion.fps}
           min={1}
           max={30}
@@ -66,7 +66,7 @@ export function PanelExportacion({
 
         <label className="flex flex-col gap-1.5 text-sm text-slate-200">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-slate-300">Columnas (0 = auto)</span>
+            <span className="text-slate-300">Columnas en grilla (0 = auto)</span>
             <span className="tabular-nums text-cyan-300">{configuracion.columnasGrilla}</span>
           </div>
           <input
@@ -79,25 +79,39 @@ export function PanelExportacion({
           />
         </label>
 
-        <label className="flex items-center gap-2 text-sm text-slate-300">
-          <input
-            type="checkbox"
-            checked={configuracion.fondoTransparente}
-            onChange={(e) => onCambiarConfiguracion({ fondoTransparente: e.target.checked })}
-            className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-cyan-500 accent-cyan-500"
-          />
-          Fondo transparente
-        </label>
+        <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+          <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={configuracion.fondoTransparente}
+              onChange={(e) => onCambiarConfiguracion({ fondoTransparente: e.target.checked })}
+              className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-cyan-500 accent-cyan-500"
+            />
+            Fondo transparente (PNG con alpha)
+          </label>
+
+          {!configuracion.fondoTransparente && (
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs text-slate-400">Color de fondo</span>
+              <input
+                type="color"
+                value={configuracion.colorFondo || "#0f172a"}
+                onChange={(e) => onCambiarConfiguracion({ colorFondo: e.target.value })}
+                className="h-7 w-12 cursor-pointer rounded border border-slate-700 bg-slate-900 px-1"
+              />
+            </div>
+          )}
+        </div>
 
         {exportando && (
           <div className="rounded-lg border border-slate-700 bg-slate-950 p-3">
             <div className="mb-1 flex items-center justify-between text-xs text-slate-300">
-              <span>Generando spritesheet...</span>
+              <span>Capturando frames...</span>
               <span>{progreso.porcentaje}%</span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-slate-800">
               <div
-                className="h-full bg-cyan-500 transition-all"
+                className="h-full bg-cyan-500 transition-all duration-150"
                 style={{ width: `${progreso.porcentaje}%` }}
               />
             </div>
@@ -120,7 +134,7 @@ export function PanelExportacion({
           disabled={!puedeExportar || exportando}
         >
           <ImageDown size={16} />
-          {exportando ? "Exportando..." : "Generar spritesheet"}
+          {exportando ? "Generando paquete..." : "Generar spritesheet + JSON"}
         </Boton>
       </div>
     </div>

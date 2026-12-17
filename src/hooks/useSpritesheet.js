@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { capturarSpritesheet, descargarBlob, descargarJson } from "@/lib/motor3d/empaquetadorSpritesheet";
+import { capturarSpritesheet, descargarBlob, descargarJson, descargarZipFrames } from "@/lib/motor3d/empaquetadorSpritesheet";
 
 export function useSpritesheet() {
   const [configuracion, setConfiguracion] = useState({
@@ -11,6 +11,9 @@ export function useSpritesheet() {
     totalFrames: 12,
     columnasGrilla: 0,
     fondoTransparente: true,
+    colorFondo: "#0f172a",
+    frameInicio: 0,
+    frameFin: 12,
   });
   const [exportando, setExportando] = useState(false);
   const [progreso, setProgreso] = useState({ frameActual: 0, totalFrames: 0, porcentaje: 0 });
@@ -61,6 +64,11 @@ export function useSpritesheet() {
     descargarJson(resultado.metadata, resultado.nombreJson);
   }, [resultado]);
 
+  const descargarZip = useCallback(async () => {
+    if (!resultado) return;
+    await descargarZipFrames(resultado);
+  }, [resultado]);
+
   const limpiarResultado = useCallback(() => {
     setResultado(null);
     setProgreso({ frameActual: 0, totalFrames: 0, porcentaje: 0 });
@@ -77,6 +85,7 @@ export function useSpritesheet() {
     generarSpritesheet,
     descargarPng,
     descargarMetadatos,
+    descargarZip,
     limpiarResultado,
   };
 }

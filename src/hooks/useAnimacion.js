@@ -3,19 +3,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
-export function useAnimacion({ modelo, clips, onActualizarTiempo }) {
+export function useAnimacion({ modelo, clips, onActualizarTiempo, onRequestRender }) {
   const mezcladorRef = useRef(null);
   const accionActivaRef = useRef(null);
-  const relojRef = useRef(new THREE.Clock());
+  const tiempoAnteriorRef = useRef(performance.now());
   const rafRef = useRef(null);
   const reproduciendoRef = useRef(false);
   const clipActualRef = useRef(null);
+  const velocidadRef = useRef(1);
 
   const [clipActual, setClipActual] = useState(null);
   const [reproduciendo, setReproduciendo] = useState(false);
   const [tiempoActual, setTiempoActual] = useState(0);
   const [duracion, setDuracion] = useState(0);
   const [velocidad, setVelocidad] = useState(1);
+
+  useEffect(() => {
+    velocidadRef.current = velocidad;
+  }, [velocidad]);
 
   const notificarTiempo = useCallback(
     (tiempo, duracionClip) => {
@@ -36,21 +41,28 @@ export function useAnimacion({ modelo, clips, onActualizarTiempo }) {
 
   const iniciarBucle = useCallback(() => {
     detenerBucle();
-    const tick = () => {
+    tiempoAnteriorRef.current = performance.now();
+
+    const tick = (ahora) => {
+      const deltaMs = ahora - tiempoAnteriorRef.current;
+      tiempoAnteriorRef.current = ahora;
+
       const mezclador = mezcladorRef.current;
-      if (!mezclador) return;
-      const delta = relojRef.current.getDelta();
-      if (reproduciendoRef.current) {
-        mezclador.update(delta * velocidad);
+      if (mezclador && reproduciendoRef.current) {
+        const deltaSec = (deltaMs / 1000) * velocidadRef.current;
+        mezclador.update(deltaSec);
         const accion = accionActivaRef.current;
         if (accion && clipActualRef.current) {
           notificarTiempo(accion.time, clipActualRef.current.duration);
+          if (typeof onRequestRender === "function") {
+            onRequestRender();
+          }
         }
       }
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
-  }, [detenerBucle, notificarTiempo, velocidad]);
+  }, [detenerBucle, notificarTiempo, onRequestRender]);
 
   useEffect(() => {
     if (!modelo) {
@@ -68,7 +80,6 @@ export function useAnimacion({ modelo, clips, onActualizarTiempo }) {
 
     const mezclador = new THREE.AnimationMixer(modelo);
     mezcladorRef.current = mezclador;
-    relojRef.current = new THREE.Clock();
     iniciarBucle();
 
     return () => {
@@ -100,8 +111,11 @@ export function useAnimacion({ modelo, clips, onActualizarTiempo }) {
       setDuracion(clip.duration || 0);
       setTiempoActual(0);
       notificarTiempo(0, clip.duration || 0);
+      if (typeof onRequestRender === "function") {
+        onRequestRender();
+      }
     },
-    [clips, notificarTiempo]
+    [clips, notificarTiempo, onRequestRender]
   );
 
   useEffect(() => {
@@ -119,6 +133,7 @@ export function useAnimacion({ modelo, clips, onActualizarTiempo }) {
   const reproducir = useCallback(() => {
     reproduciendoRef.current = true;
     setReproduciendo(true);
+    tiempoAnteriorRef.current = performance.now();
     if (accionActivaRef.current) accionActivaRef.current.paused = false;
   }, []);
 
@@ -126,7 +141,10 @@ export function useAnimacion({ modelo, clips, onActualizarTiempo }) {
     reproduciendoRef.current = false;
     setReproduciendo(false);
     if (accionActivaRef.current) accionActivaRef.current.paused = true;
-  }, []);
+    if (typeof onRequestRender === "function") {
+      onRequestRender();
+    }
+  }, [onRequestRender]);
 
   const alternarReproduccion = useCallback(() => {
     if (reproduciendoRef.current) {
@@ -148,8 +166,11 @@ export function useAnimacion({ modelo, clips, onActualizarTiempo }) {
       accion.time = tiempoSeguro;
       mezclador.update(0);
       notificarTiempo(tiempoSeguro, duracionClip);
+      if (typeof onRequestRender === "function") {
+        onRequestRender();
+      }
     },
-    [notificarTiempo]
+    [notificarTiempo, onRequestRender]
   );
 
   const obtenerDuracion = useCallback(() => {
@@ -157,7 +178,7 @@ export function useAnimacion({ modelo, clips, onActualizarTiempo }) {
   }, []);
 
   const obtenerNombreClipActual = useCallback(() => {
-    return clipActualRef.current?.name || "";
+    return clipActualRef.current?.name || "", [];
   }, []);
 
   return {
